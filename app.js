@@ -17,17 +17,41 @@ function setActive(row,n){if(active?.row!==row){active?.row.classList.remove('ac
 function zoomControls(row){zoom=Number(row?.dataset.zoom||100);if(!row)return;row.querySelector('.zoom').value=zoom;row.querySelector('.zoom-label').textContent=zoom+'%'}
 function applyZoom(row,value,source,point){
   if(!row)return;const panes=[...row.querySelectorAll('.pane')];if(source&&source!==panes[1])return;source=panes[1];
+  value=Math.max(100,Math.min(800,value));
+  if(value===100){const stage=source.querySelector('.stage');stage.style.width=stage.style.minWidth=(Number(source.dataset.baseSize)||source.clientWidth)+'px';stage.style.marginLeft=stage.style.marginTop='0px';source.scrollLeft=source.scrollTop=0;row.dataset.zoom=100;delete source.dataset.compact;delete source.dataset.baseSize;views.set(state.folder+'|'+row.dataset.name,100);zoomControls(row);repaint(row);return}
   const stage=source.querySelector('.stage'),rect=source.getBoundingClientRect(),sr=stage.getBoundingClientRect();
   const screen=point?[point[0]-rect.left,point[1]-rect.top]:[source.clientWidth/2,source.clientHeight/2];
-  const anchor=[(source.scrollLeft+screen[0])/sr.width,(source.scrollTop+screen[1])/sr.height];
-  const fraction=[screen[0]/source.clientWidth,screen[1]/source.clientHeight];
-  value=Math.max(100,Math.min(800,value));row.dataset.zoom=value;if(value===100)delete source.dataset.compact;views.set(state.folder+'|'+row.dataset.name,value);
-  for(const pane of [source]){pane.style.overscrollBehavior=value>100?'contain':'auto';const st=pane.querySelector('.stage');st.style.width=value+'%';st.style.minWidth=value+'%';const size=st.getBoundingClientRect().width;pane.scrollLeft=G.zoomScroll(anchor[0],fraction[0]*pane.clientWidth,size,pane.clientWidth);pane.scrollTop=G.zoomScroll(anchor[1],fraction[1]*pane.clientHeight,size,pane.clientHeight)}
+  const anchor=[(rect.left+screen[0]-sr.left)/sr.width,(rect.top+screen[1]-sr.top)/sr.height];
+  const base=Number(source.dataset.baseSize)||source.clientWidth,size=base*value/100;
+  row.dataset.zoom=value;views.set(state.folder+'|'+row.dataset.name,value);source.style.overscrollBehavior='contain';
+  const left=Math.max(0,(source.clientWidth-size)/2),top=Math.max(0,(source.clientHeight-size)/2+16);
+  stage.style.width=stage.style.minWidth=size+'px';stage.style.marginLeft=left+'px';stage.style.marginTop=top+'px';
+  source.scrollLeft=Math.max(0,Math.min(Math.max(0,size+left-source.clientWidth),left+anchor[0]*size-screen[0]));
+  source.scrollTop=Math.max(0,Math.min(Math.max(0,size+top-source.clientHeight),top+anchor[1]*size-screen[1]));
   zoomControls(row);repaint(row);if(value>150)loadDetail(row,row.dataset.name);
 }
+function availableImageHeight(row){
+  const viewport=window.visualViewport?.height||window.innerHeight||900;
+  const header=$('header')?.getBoundingClientRect?.().height||0,nav=$('#navigation')?.getBoundingClientRect?.().height||0;
+  const chrome=Math.max(0,(row.getBoundingClientRect?.().height||0)-(row.querySelector('.pair')?.getBoundingClientRect?.().height||0));
+  return Math.max(80,Math.floor(viewport-header-nav-chrome-20));
+}
 function compactViewport(row,im){
-  const panes=[...row.querySelectorAll('.pane')],a=item(row.dataset.name).rotation*Math.PI/180,d=Math.hypot(im.w,im.h)*1.12;
-  for(const [index,pane]of panes.entries()){if(index===1&&Number(row.dataset.zoom||100)>100)continue;const ratio=index===0?im.h/d:(Math.abs(Math.sin(a))*im.w+Math.abs(Math.cos(a))*im.h)/d;const width=pane.clientWidth||500,key=width+'|'+ratio;if(pane.dataset.compact===key)continue;pane.dataset.compact=key;pane.style.aspectRatio='auto';pane.style.height=Math.min(width,Math.max(160,width*ratio+84))+'px';pane.scrollTop=Math.max(0,(pane.querySelector('.stage').getBoundingClientRect().height-pane.clientHeight)/2)}
+  const height=availableImageHeight(row),panes=[...row.querySelectorAll('.pane')];
+  for(const [index,pane]of panes.entries()){
+    const multiplier=index===1?Number(row.dataset.zoom||100)/100:1;
+    if(index===1&&multiplier>1&&pane.dataset.baseSize)continue;
+    const angle=index===0?0:item(row.dataset.name).rotation,width=pane.clientWidth||500,key=[width,height,angle,im.w,im.h].join('|');
+    if(pane.dataset.compact===key)continue;pane.dataset.compact=key;
+    const fitted=G.fitView(im.w,im.h,angle,width,height),size=fitted.size*multiplier,stage=pane.querySelector('.stage');
+    pane.dataset.baseSize=fitted.size;pane.style.aspectRatio='auto';pane.style.height=height+'px';pane.style.overscrollBehavior=multiplier>1?'contain':'auto';
+    stage.style.width=stage.style.minWidth=size+'px';stage.style.marginLeft=Math.max(0,(width-size)/2)+'px';stage.style.marginTop=Math.max(0,(height-size)/2+16)+'px';
+    pane.scrollLeft=Math.max(0,(size-width)/2);pane.scrollTop=Math.max(0,(size-height)/2-16);
+  }
+}
+function fitImage(row,align=true){
+  if(!row)return;applyZoom(row,100);
+  if(align){if(!cache.has(row.dataset.name))row.dataset.alignOnLoad='true';row.scrollIntoView({block:'start',behavior:'instant'})}
 }
 function repaint(row){const im=cache.get(row.dataset.name);if(!im)return;paintSource(row.querySelector('.original'),im,0);draw(row,row.dataset.name)}
 async function loadDetail(row,n){const im=cache.get(n);if(!im||im.detail||im.loadingDetail)return;im.loadingDetail=true;try{const result=await Client.preview(Number(row.dataset.index),true),bitmap=result.bitmap;if(!row.isConnected||cache.get(n)!==im){bitmap.close();return}im.bitmap.close();im.bitmap=bitmap;im.detail=true;repaint(row)}catch(e){if(row.isConnected)notice(t('detailFailed')+e.message)}finally{im.loadingDetail=false}}
@@ -68,7 +92,7 @@ function undoRedo(row,n,direction){if(busy||!cache.has(n))return;finishAngle(row
 function rotate(row,n,delta){if(busy||!cache.has(n))return;finishAngle(row,n);const it=item(n),before=G.snapshot(it),im=cache.get(n);it.rotation=G.norm(it.rotation+delta);it.crop=G.fitCrop(G.quarter(it.crop,delta),im.w,im.h,it.rotation);commit(row,n,before)}
 function setAngle(row,n,value){if(busy||!cache.has(n)||!Number.isFinite(value))return;const it=item(n),im=cache.get(n);let entry=angleEdits.get(n);if(!entry){entry={before:G.snapshot(it)};angleEdits.set(n,entry)}clearTimeout(entry.timer);it.rotation=G.norm(value);it.crop=G.fitCrop(entry.before.crop,im.w,im.h,it.rotation);draw(row,n);entry.timer=setTimeout(()=>finishAngle(row,n),500)}
 function setBrightness(row,n,value){if(busy||!cache.has(n)||!Number.isFinite(value))return;const it=item(n);let entry=angleEdits.get(n);if(!entry){entry={before:G.snapshot(it)};angleEdits.set(n,entry)}clearTimeout(entry.timer);it.brightness=Math.max(-50,Math.min(50,value));draw(row,n);entry.timer=setTimeout(()=>finishAngle(row,n),500)}
-async function loadPreview(row,n,i,generation){try{const {bitmap,w,h}=await Client.preview(i);if(!row.isConnected||state.folder!==generation){bitmap.close();return}cache.set(n,{bitmap,w,h});let adjusted=G.upgrade(item(n),w,h);const fitted=G.fitCrop(item(n).crop,w,h,item(n).rotation);if(fitted.some((v,j)=>Math.abs(v-item(n).crop[j])>1e-10)){item(n).crop=fitted;adjusted=true}if(adjusted)changed();row.querySelectorAll('.loading').forEach(e=>e.remove());repaint(row);if(Number(row.dataset.zoom)>150)loadDetail(row,n)}catch(e){row.querySelectorAll('.loading').forEach(node=>node.textContent=t('loadFailed')+e.message)}}
+async function loadPreview(row,n,i,generation){try{const {bitmap,w,h}=await Client.preview(i);if(!row.isConnected||state.folder!==generation){bitmap.close();return}cache.set(n,{bitmap,w,h});let adjusted=G.upgrade(item(n),w,h);const fitted=G.fitCrop(item(n).crop,w,h,item(n).rotation);if(fitted.some((v,j)=>Math.abs(v-item(n).crop[j])>1e-10)){item(n).crop=fitted;adjusted=true}if(adjusted)changed();row.querySelectorAll('.loading').forEach(e=>e.remove());repaint(row);if(row.dataset.alignOnLoad){delete row.dataset.alignOnLoad;if(active?.row===row)row.scrollIntoView({block:'start',behavior:'instant'})}if(Number(row.dataset.zoom)>150)loadDetail(row,n)}catch(e){row.querySelectorAll('.loading').forEach(node=>node.textContent=t('loadFailed')+e.message)}}
 function bindCanvas(row,n){const c=row.querySelector('.editor');let drag;
 const position=e=>{const r=c.getBoundingClientRect();return [(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height]};
 const clamp=p=>p.map(v=>Math.max(0,Math.min(1,v)));
@@ -81,14 +105,14 @@ function render(){for(const row of pendingDraws.keys())cancelDraw(row);for(const
 state.files.forEach((n,i)=>{shown++;const row=document.createElement('section');row.className='photo';row.dataset.name=n;row.dataset.index=i;row.dataset.zoom=views.get(state.folder+'|'+n)||100;row.append($('#photoTemplate').content.cloneNode(true));I18n.apply(row);
 row.querySelector('.name').textContent=`${String(i+1).padStart(2,'0')}  ${n}`;row.onpointerenter=()=>{if(!busy&&!keyboardNavigation)setActive(row,n)};row.onpointerdown=e=>{if(busy)return;keyboardNavigation=false;setActive(row,n);if(!e.target.closest('input,button,select')){const b=$('#next');(b.disabled?$('#previous'):b).focus({preventScroll:true})}};row.querySelector('.left').onclick=()=>rotate(row,n,-90);row.querySelector('.right').onclick=()=>rotate(row,n,90);row.querySelector('.reset').onclick=()=>{if(busy||!cache.has(n))return;finishAngle(row,n);const im=cache.get(n),before=G.snapshot(item(n));Object.assign(item(n),{layout:'fixed-square-v2',rotation:0,brightness:0,crop:G.frame(im.w,im.h),edited:false});if(G.record(item(n),before)){draw(row,n);changed()}else draw(row,n)};row.querySelector('.undo').onclick=()=>undoRedo(row,n,'undo');row.querySelector('.redo').onclick=()=>undoRedo(row,n,'redo');for(const input of row.querySelectorAll('.angle,.angle-slider')){input.value=item(n).rotation||0;input.oninput=()=>{if(input.value!=='')setAngle(row,n,Number(input.value))};input.onchange=()=>{finishAngle(row,n);draw(row,n)};input.onblur=()=>finishAngle(row,n)}for(const input of row.querySelectorAll('.brightness,.brightness-slider')){input.value=item(n).brightness||0;input.oninput=()=>{if(input.value!=='')setBrightness(row,n,input.valueAsNumber)};input.onchange=()=>{finishAngle(row,n);draw(row,n)};input.onblur=()=>finishAngle(row,n)}
 for(const input of row.querySelectorAll('.angle,.angle-slider,.brightness,.brightness-slider'))input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();e.stopPropagation();finishAngle(row,n);input.blur();const b=$('#next');(b.disabled?$('#previous'):b).focus({preventScroll:true})}};
-row.querySelector('.zoom').oninput=e=>applyZoom(row,Number(e.target.value));row.querySelector('.fit').onclick=()=>applyZoom(row,100);
-badge(row,n);bindCanvas(row,n);bindViewport(row);for(const stage of [row.querySelectorAll('.stage')[1]]){stage.style.width=row.dataset.zoom+'%';stage.style.minWidth=row.dataset.zoom+'%'}$('#list').append(row);observer.observe(row)});
+row.querySelector('.zoom').oninput=e=>applyZoom(row,Number(e.target.value));row.querySelector('.fit').onclick=()=>fitImage(row);
+badge(row,n);bindCanvas(row,n);bindViewport(row);$('#list').append(row);observer.observe(row)});
 if(!shown){const empty=document.createElement('div');empty.className='empty';empty.dataset.i18n='empty';empty.textContent=t('empty');$('#list').append(empty)}counts()}
-async function load(){state=await api('state');state.progress.items??={};render();refreshLanguage();setStatus('restored');const rows=[...document.querySelectorAll('.photo')],last=rows.find(r=>r.dataset.name===state.progress.last)||rows[0];if(last){setActive(last,last.dataset.name);last.scrollIntoView({block:'start'})}}
+async function load(){state=await api('state');state.progress.items??={};render();refreshLanguage();setStatus('restored');const rows=[...document.querySelectorAll('.photo')],last=rows.find(r=>r.dataset.name===state.progress.last)||rows[0];if(last){setActive(last,last.dataset.name);fitImage(last,true)}}
 function refreshLanguage(){I18n.apply();const label=state?.folderLabel||state?.folder||'';$('#path').textContent=state?.files.length?(/^\d+ selected images/.test(label)?state.files.length+(I18n.language==='zh'?' 張所選圖片':' selected images'):label):t('noFolder');setStatus(statusKey);updateFullscreenButton();initializeFolderSaving();if(state){counts();for(const row of document.querySelectorAll('.photo'))badge(row,row.dataset.name)}}
 function navigateImage(delta){
  if(busy||!state?.files.length)return;const rows=[...document.querySelectorAll('.photo')],index=active?rows.indexOf(active.row):-1,nextIndex=index<0?0:index+delta;if(nextIndex<0||nextIndex>=rows.length)return;
- if(active)finishAngle(active.row,active.n);const row=rows[nextIndex];keyboardNavigation=true;setActive(row,row.dataset.name);if(delta>0)applyZoom(row,100);row.scrollIntoView({block:'start',behavior:'instant'});navigationButtons();const button=$('#next');(button.disabled?$('#previous'):button).focus({preventScroll:true});
+ if(active)finishAngle(active.row,active.n);const row=rows[nextIndex];keyboardNavigation=true;setActive(row,row.dataset.name);if(delta>0)fitImage(row,true);else row.scrollIntoView({block:'start',behavior:'instant'});navigationButtons();const button=$('#next');(button.disabled?$('#previous'):button).focus({preventScroll:true});
 }
 
 function setBusy(value){busy=value;document.body.classList.toggle('busy',value);document.querySelectorAll('header button,header select,#importProgress,#backupProgress,#downloadZip').forEach(b=>b.disabled=value);for(const row of document.querySelectorAll('.photo'))historyButtons(row,row.dataset.name);navigationButtons()}
@@ -108,7 +132,7 @@ async function toggleFullscreen(){try{if(document.fullscreenElement||document.we
 function initializeFolderSaving(){const hint=$('#folderSaveHint');hint.hidden=Client.supportsFolder();if(!hint.hidden)hint.textContent=t('folderUnavailable')}
 /* Initialize UI */
 const measureHeader=()=>document.documentElement.style.setProperty('--header-height',document.querySelector('header').getBoundingClientRect().height+'px');
-new ResizeObserver(measureHeader).observe(document.querySelector('header'));measureHeader();
+new ResizeObserver(()=>{measureHeader();if(active&&Number(active.row.dataset.zoom||100)===100)fitImage(active.row)}).observe(document.querySelector('header'));measureHeader();
 initializeFolderSaving();
 $('#exportAll').onclick=()=>exportImages(false);
 $('#fullscreen').onclick=toggleFullscreen;
@@ -117,7 +141,7 @@ document.addEventListener('webkitfullscreenchange',updateFullscreenButton);
 $('#downloadZip').onclick=()=>exportImages(false,'zip');
 $('#previous').onclick=()=>navigateImage(-1);$('#next').onclick=()=>navigateImage(1);
 for(const button of document.querySelectorAll('[data-language]'))button.onclick=()=>{I18n.set(button.dataset.language);refreshLanguage()};
-window.addEventListener('resize',()=>{for(const row of document.querySelectorAll('.photo'))if(cache.has(row.dataset.name))repaint(row)});
+window.addEventListener('resize',()=>{for(const row of document.querySelectorAll('.photo'))if(cache.has(row.dataset.name))repaint(row);if(active&&Number(active.row.dataset.zoom||100)===100)fitImage(active.row)});
 window.addEventListener('wheel',handleWheel,{passive:false});
 window.addEventListener('pointermove',()=>keyboardNavigation=false);
 window.addEventListener('keydown',e=>{if(e.code==='Space'&&!/INPUT|SELECT|BUTTON/.test(document.activeElement.tagName)){spaceDown=true;e.preventDefault()}});

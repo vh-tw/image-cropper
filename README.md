@@ -49,11 +49,11 @@ Node 24+ and pnpm 11.25.0: `pnpm install --frozen-lockfile`, then `pnpm test`. P
 
 Vendored libraries are pinned and include their license files and SHA-256 manifest. See `vendor/manifest.json`. `scripts/vendor.py` refreshes the same pinned versions from the official npm registry.
 
-The compact toolbar has English / 中文 / Fullscreen at the top right. The second row shows Open Folder, Open Images, Import Progress, then Format, Save Images, Download ZIP and Export Progress. Help stays visible as one small line. There is no edited-only export button or image filter. The white workspace separates images with a single horizontal divider.
+The desktop header places the title, Open Folder, Open Images, Import Progress, Format, Save Images, Download ZIP, Export Progress, English / 中文 and Fullscreen on the same line. Narrow screens wrap the controls without hiding them. Help stays visible as one small line. There is no edited-only export button or image filter. The white workspace separates images with a single horizontal divider.
 
 Brightness ranges from -50% to +50% for each image. It affects the editor and exported pixels; originals stay unchanged. Brightness is included in autosave, progress JSON and each image's undo/redo history. Older progress files use 0% brightness.
 
-Enter moves to the next image and fits its editor to view. Shift + Enter returns to the previous image while retaining that image's zoom. Typing in an angle/brightness field uses the first Enter to confirm the number; press Enter again to navigate. No completion checkboxes are required.
+Image controls sit above the right editor. Enter moves to the next image and fits the entire image within the available screen height and width, subtracting the actual header, image controls and bottom navigation. Portrait and panoramic images shrink as needed; space is retained for the rotation handle. Fit to View and window resizing use the same sizing calculation. Shift + Enter returns to the previous image while retaining that image's zoom. Typing in an angle/brightness field uses the first Enter to confirm the number; press Enter again to navigate. No completion checkboxes are required.
 
 Image exports (folder and ZIP) do not include crop-progress.json. Only Export Progress downloads that JSON file. Select the original images and use Import Progress to restore it. Folder writes remain local and cancelling the destination picker exports nothing.
 

@@ -5,19 +5,12 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="description" content="Private, browser-only batch image cropping. Compare originals, rotate, adjust brightness and save images locally. No image uploads.">
   <title>Image Crop Studio | 圖片裁切工作台</title>
-  <link rel="stylesheet" href="./styles.css?v=20261221">
+  <link rel="stylesheet" href="./styles.css?v=20261221-fit2">
 </head>
 <body>
   <header>
-    <div class="top">
+    <div class="toolbar-line">
       <div class="brand"><h1 data-i18n="brand">Image Crop Studio</h1><div id="path" class="muted"></div></div>
-      <div class="header-status"><span id="count" class="muted"></span><span id="saved" role="status"></span></div>
-      <div class="language-actions">
-        <button type="button" class="language" data-language="en" lang="en" aria-pressed="true">English</button>
-        <button type="button" class="language" data-language="zh" lang="zh-Hant" aria-pressed="false">中文</button>
-        <button type="button" id="fullscreen" aria-pressed="false" data-i18n="fullscreen">Fullscreen</button>
-      </div>
-    </div>
     <div class="actions">
       <div class="input-actions">
         <button type="button" id="choose" data-i18n="openFolder">Open Folder</button>
@@ -31,7 +24,13 @@
         <button type="button" id="backupProgress" data-i18n="exportProgress">Export Progress</button>
       </div>
     </div>
-    <p class="help" data-i18n="help">Ctrl + wheel: editor zoom · Wheel on image: pan; on blank space: scroll page · Space + drag: pan · Enter / Shift + Enter: next / previous · R / Shift + R: rotate · Ctrl + Z / Y: undo / redo</p>
+      <div class="language-actions">
+        <button type="button" class="language" data-language="en" lang="en" aria-pressed="true">English</button>
+        <button type="button" class="language" data-language="zh" lang="zh-Hant" aria-pressed="false">中文</button>
+        <button type="button" id="fullscreen" aria-pressed="false" data-i18n="fullscreen">Fullscreen</button>
+      </div>
+    </div>
+    <div class="header-details"><p class="help" data-i18n="help">Ctrl + wheel: editor zoom · Wheel on image: pan; on blank space: scroll page · Space + drag: pan · Enter / Shift + Enter: next / previous · R / Shift + R: rotate · Ctrl + Z / Y: undo / redo</p><div class="header-status"><span id="count" class="muted"></span><span id="saved" role="status"></span></div></div>
   </header>
   <div id="folderSaveHint" class="warning" role="status" hidden></div>
   <div id="storageNotice" class="warning" role="status" hidden></div>
@@ -47,6 +46,10 @@
   <div id="notice" role="status"></div>
   <template id="photoTemplate">
     <div class="rowbar"><span class="name"></span><span class="badge"></span></div>
+    <div class="workspace-head">
+      <div class="original-heading"><span data-i18n="original">Original</span><small class="muted" data-i18n="originalFixed">Original stays fixed</small></div>
+      <div class="editor-heading">
+        <span class="editor-label" data-i18n="editor">Editor</span>
     <div class="tools">
       <button type="button" class="left" data-i18n-aria="rotateLeft">↶ 90°</button>
       <button type="button" class="right" data-i18n-aria="rotateRight">↷ 90°</button>
@@ -55,20 +58,21 @@
       <label><span data-i18n="brightness">Brightness</span><input class="brightness-slider" data-i18n-aria="brightness" type="range" min="-50" max="50" step="1" value="0"><input class="brightness" data-i18n-aria="brightness" type="number" min="-50" max="50" step="1" value="0">%</label>
       <div class="history-tools"><button type="button" class="undo" data-i18n="undo">Undo</button><button type="button" class="redo" data-i18n="redo">Redo</button><button type="button" class="reset" data-i18n="reset">Reset</button></div>
     </div>
-    <div class="columns"><span data-i18n="original">Original</span><span data-i18n="editor">Editor</span></div>
+    <div class="view-tools"><label><span data-i18n="editorZoom">Editor zoom</span><input class="zoom" data-i18n-aria="editorZoom" type="range" min="100" max="800" value="100"><output class="zoom-label">100%</output></label><button type="button" class="fit" data-i18n="fit">Fit to View</button></div>
+      </div>
+    </div>
     <div class="pair">
       <div class="pane"><div class="stage"><canvas class="original" width="1400" height="1400" data-i18n-aria="original"></canvas><span class="loading" data-i18n="loading">Loading image…</span></div></div>
       <div class="pane"><div class="stage"><canvas class="picture" width="1400" height="1400" aria-hidden="true"></canvas><canvas class="editor" width="700" height="700" data-i18n-aria="cropHelp"></canvas><span class="loading" data-i18n="loading">Loading image…</span></div></div>
     </div>
-    <div class="view-tools"><span class="muted" data-i18n="originalFixed">Original stays fixed</span><label><span data-i18n="editorZoom">Editor zoom</span><input class="zoom" data-i18n-aria="editorZoom" type="range" min="100" max="800" value="100"><output class="zoom-label">100%</output></label><button type="button" class="fit" data-i18n="fit">Fit to View</button></div>
   </template>
   <script src="./vendor/pako.min.js"></script>
   <script src="./vendor/UTIF.js"></script>
   <script src="./vendor/jszip.min.js"></script>
-  <script src="./geometry.js?v=20261221"></script>
+  <script src="./geometry.js?v=20261221-fit2"></script>
   <script src="./decoder.js"></script>
   <script src="./i18n.js?v=20261221"></script>
   <script src="./client.js?v=20261221"></script>
-  <script src="./app.js?v=20261221"></script>
+  <script src="./app.js?v=20261221-fit2"></script>
 </body>
 </html>

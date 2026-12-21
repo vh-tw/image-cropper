@@ -1,34 +1,33 @@
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const controls=new Map();
-const ctx={Geometry:require('../geometry.js'),document:{querySelector:s=>{if(!controls.has(s))controls.set(s,{content:'test'});return controls.get(s)}},window:{devicePixelRatio:1}};
-vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);
-const source=fs.readFileSync(__dirname+'/../app.js','utf8');
-vm.runInContext(source.slice(0,source.indexOf("/* Initialize UI */")),ctx);
-function pane(left,width=500){const p={style:{},dataset:{},clientWidth:width,clientHeight:width,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left,top:100})};const stage={style:{width:'100%'},getBoundingClientRect:()=>({width:p.clientWidth*parseFloat(stage.style.width)/100,height:p.clientWidth*parseFloat(stage.style.width)/100,left:left-p.scrollLeft,top:100-p.scrollTop})};p.querySelector=()=>stage;return p}
-const panes=[pane(0),pane(520)];ctx.row={dataset:{name:'a',zoom:100},querySelector:()=>({}),querySelectorAll:()=>panes};
-ctx.pane=panes[1];
-vm.runInContext("state={folder:'test',progress:{items:{a:{crop:[.2,.2,.4,.4],rotation:12.3}}}};var before=JSON.stringify(state.progress);applyZoom(row,200,pane,[720,250])",ctx);
-assert.equal(panes[1].scrollLeft,200);assert.equal(panes[1].scrollTop,150);
-assert.equal(panes[0].scrollLeft,0);assert.equal(panes[0].scrollTop,0);assert.equal(panes[0].querySelector().style.width,'100%');
-vm.runInContext('applyZoom(row,400,pane,[720,250])',ctx);
-assert.equal(panes[1].scrollLeft,600);assert.equal(panes[1].scrollTop,450);
-assert.equal(vm.runInContext('JSON.stringify(state.progress)===before',ctx),true);
-vm.runInContext('applyZoom(row,100)',ctx);
-assert.equal(panes[1].scrollLeft,0);assert.equal(panes[1].scrollTop,0);
-assert.equal(ctx.row.dataset.zoom,100);
-vm.runInContext('applyZoom(row,1200)',ctx);assert.equal(ctx.row.dataset.zoom,800);
-console.log('PASS: pointer-anchored local zoom, fixed original, independent editor, fit reset, zoom limit, crop and rotation unchanged');
-for(const p of panes){p.dataset={};Object.defineProperty(p,'clientHeight',{get:()=>parseFloat(p.style.height)||500})}
-vm.runInContext("applyZoom(row,100);item('a').rotation=0;compactViewport(row,{w:120,h:80})",ctx);
-assert.ok(panes[0].clientHeight<500,'Landscape view should remove unused vertical canvas space');
-assert.equal(panes[0].clientHeight,panes[1].clientHeight);
-assert.ok(Math.abs(panes[1].scrollTop-(500-panes[1].clientHeight)/2)<1e-9,'Image must stay vertically centered');
-const height=panes[1].clientHeight;
-vm.runInContext("row.dataset.zoom=400;compactViewport(row,{w:80,h:120})",ctx);
-assert.equal(panes[1].clientHeight,height,'Zoomed viewport must retain its height');
-console.log('PASS: compact landscape viewport, paired heights, centered full image, stable height while zoomed');
-const unequal=[pane(0,300),pane(320,700)];ctx.row2={dataset:{name:'a',zoom:100},querySelector:()=>({}),querySelectorAll:()=>unequal};ctx.source=unequal[1];
-vm.runInContext('applyZoom(row2,200,source,[670,350])',ctx);
-assert.equal(unequal[1].scrollLeft,350);assert.equal(unequal[0].scrollLeft,0,'Original pane must remain unchanged');
-assert.equal(unequal[1].scrollTop,250);assert.equal(unequal[0].scrollTop,0);
-console.log('PASS: independent editor zoom across 30% original and 70% editor widths');
+const {test}=require('node:test'),fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),G=require('../geometry.js');
+function pane(left,width=500){
+ const p={style:{},dataset:{},clientWidth:width,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left,top:100})};
+ Object.defineProperty(p,'clientHeight',{get:()=>parseFloat(p.style.height)||500});
+ const stage={style:{width:width+'px'},getBoundingClientRect:()=>({width:parseFloat(stage.style.width),height:parseFloat(stage.style.width),left:left-p.scrollLeft+(parseFloat(stage.style.marginLeft)||0),top:100-p.scrollTop+(parseFloat(stage.style.marginTop)||0)})};p.querySelector=()=>stage;return p;
+}
+test('editor zoom anchors the pointer, leaves original fixed, and Fit resets the editor',()=>{
+ const ctx={Geometry:G,document:{querySelector:()=>({})},window:{devicePixelRatio:1}};vm.createContext(ctx);
+ const source=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(source.slice(0,source.indexOf('/* Initialize UI */')),ctx);
+ const panes=[pane(0),pane(520)];ctx.row={dataset:{name:'a',zoom:100},querySelector:()=>({}),querySelectorAll:()=>panes};ctx.pane=panes[1];
+ vm.runInContext("state={folder:'test',progress:{items:{a:{crop:[.2,.2,.4,.4],rotation:12.3}}}};var before=JSON.stringify(state.progress);applyZoom(row,200,pane,[720,250])",ctx);
+ assert.equal(panes[1].scrollLeft,200);assert.equal(panes[1].scrollTop,150);assert.equal(panes[1].querySelector().style.width,'1000px');
+ assert.equal(panes[0].scrollLeft,0);assert.equal(panes[0].scrollTop,0);assert.equal(panes[0].querySelector().style.width,'500px');
+ vm.runInContext('applyZoom(row,400,pane,[720,250])',ctx);assert.equal(panes[1].scrollLeft,600);assert.equal(panes[1].scrollTop,450);
+ assert.equal(vm.runInContext('JSON.stringify(state.progress)===before',ctx),true);
+ vm.runInContext('applyZoom(row,100)',ctx);assert.equal(panes[1].scrollLeft,0);assert.equal(panes[1].scrollTop,0);assert.equal(panes[1].querySelector().style.width,'500px');
+ vm.runInContext('applyZoom(row,1200)',ctx);assert.equal(ctx.row.dataset.zoom,800);
+});
+test('portrait, panoramic and rotated images fit completely with space for controls and rotation handle',()=>{
+ for(const [w,h]of [[800,20000],[20000,800],[1000,1000],[1425,842]])for(const angle of [0,12,45,90,179,270])for(const [width,height]of [[700,400],[210,230],[1200,500]]){
+  const v=G.fitView(w,h,angle,width,height),d=Math.hypot(w,h)*1.12,a=angle*Math.PI/180;
+  const rw=(Math.abs(Math.cos(a))*w+Math.abs(Math.sin(a))*h)/d*v.size,rh=(Math.abs(Math.sin(a))*w+Math.abs(Math.cos(a))*h)/d*v.size;
+  const cx=v.marginLeft-v.scrollLeft+v.size/2,cy=v.marginTop-v.scrollTop+v.size/2;
+  assert.ok(cx-rw/2>=12-1e-8);assert.ok(cx+rw/2<=width-12+1e-8);
+  assert.ok(cy-rh/2>=48-1e-8,'Top must leave room for the rotation handle');assert.ok(cy+rh/2<=height-16+1e-8);
+ }
+});
+test('available image height subtracts real header, footer and per-photo tool heights',()=>{
+ const ctx={Geometry:G,document:{querySelector:s=>({getBoundingClientRect:()=>({height:s==='header'?70:55})})},window:{innerHeight:760}};vm.createContext(ctx);
+ const source=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(source.slice(0,source.indexOf('/* Initialize UI */')),ctx);
+ ctx.row={getBoundingClientRect:()=>({height:650}),querySelector:()=>({getBoundingClientRect:()=>({height:500})})};
+ assert.equal(vm.runInContext('availableImageHeight(row)',ctx),465);
+});
