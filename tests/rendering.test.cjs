@@ -1,7 +1,7 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict'),G=require('../geometry.js');
 let next=0;const frames=new Map(),controls=new Map();
 const ctx={Geometry:G,window:{devicePixelRatio:1},document:{activeElement:{},querySelector:s=>{if(!controls.has(s))controls.set(s,{content:'test'});return controls.get(s)}},requestAnimationFrame:fn=>{frames.set(++next,fn);return next},cancelAnimationFrame:id=>frames.delete(id)};
-vm.createContext(ctx);const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("$('#exportEdited').onclick")),ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("/* Initialize UI */")),ctx);
 function canvas(){let images=0;const context=new Proxy({drawImage(){images++}},{get:(o,k)=>k in o?o[k]:()=>{}});return {width:1400,height:1400,clientWidth:500,getContext:()=>context,get images(){return images}}}
 const picture=canvas(),overlay=canvas(),badge={classList:{toggle(){}}};
 const elements={'.picture':picture,'.editor':overlay,'.badge':badge,'.angle':{},'.angle-slider':{},'.undo':{},'.redo':{}};

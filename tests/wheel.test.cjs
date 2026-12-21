@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),G=require('../geometry.js');
-const page=[];const ctx={Geometry:G,document:{querySelector:()=>({content:'test'})},window:{innerHeight:900,scrollBy:v=>page.push(v)}};vm.createContext(ctx);
-const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("$('#exportEdited').onclick")),ctx);
+const page=[];const ctx={Geometry:G,document:{querySelector:()=>({content:'test'})},window:{innerHeight:900,scrollBy:v=>page.push(v)}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);
+const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("/* Initialize UI */")),ctx);
 const row={dataset:{name:'a',zoom:200}},canvas={getBoundingClientRect:()=>({left:0,top:0,width:500,height:500})};
 let original=false;
 const pane={clientHeight:300,scrollTop:0,scrollLeft:0,closest:()=>row,querySelector:s=>s==='canvas'?canvas:s==='.original'&&original?canvas:null};

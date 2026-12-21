@@ -33,7 +33,7 @@
     }
     return t===1?next:old.map((v,j)=>v+(next[j]-v)*t);
   }
-  const snapshot=it=>({layout:it.layout,rotation:it.rotation,crop:it.crop?.slice()||null,edited:Boolean(it.edited)});
+  const snapshot=it=>({layout:it.layout,rotation:it.rotation,brightness:Number(it.brightness)||0,crop:it.crop?.slice()||null,edited:Boolean(it.edited)});
   function record(it,before){if(JSON.stringify(snapshot(it))===JSON.stringify(before))return false;it.history??={undo:[],redo:[]};it.history.undo.push(before);if(it.history.undo.length>50)it.history.undo.shift();it.history.redo=[];return true}
   function restore(it,direction){it.history??={undo:[],redo:[]};const from=it.history[direction],to=it.history[direction==='undo'?'redo':'undo'];if(!from.length)return false;to.push(snapshot(it));Object.assign(it,from.pop());return true}
   const api={norm,frame,upgrade,quarter,angleDelta,zoomScroll,contains,fitCrop,limitCrop,snapshot,record,restore};

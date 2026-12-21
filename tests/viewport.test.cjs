@@ -1,15 +1,15 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const controls=new Map();
 const ctx={Geometry:require('../geometry.js'),document:{querySelector:s=>{if(!controls.has(s))controls.set(s,{content:'test'});return controls.get(s)}},window:{devicePixelRatio:1}};
-vm.createContext(ctx);
+vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);
 const source=fs.readFileSync(__dirname+'/../app.js','utf8');
-vm.runInContext(source.slice(0,source.indexOf("$('#exportEdited').onclick")),ctx);
-function pane(left,width=500){const p={style:{},clientWidth:width,clientHeight:width,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left,top:100})};const stage={style:{width:'100%'},getBoundingClientRect:()=>({width:p.clientWidth*parseFloat(stage.style.width)/100,height:p.clientWidth*parseFloat(stage.style.width)/100,left:left-p.scrollLeft,top:100-p.scrollTop})};p.querySelector=()=>stage;return p}
-const panes=[pane(0),pane(520)];ctx.row={dataset:{name:'a',zoom:100},querySelectorAll:()=>panes};
+vm.runInContext(source.slice(0,source.indexOf("/* Initialize UI */")),ctx);
+function pane(left,width=500){const p={style:{},dataset:{},clientWidth:width,clientHeight:width,scrollLeft:0,scrollTop:0,getBoundingClientRect:()=>({left,top:100})};const stage={style:{width:'100%'},getBoundingClientRect:()=>({width:p.clientWidth*parseFloat(stage.style.width)/100,height:p.clientWidth*parseFloat(stage.style.width)/100,left:left-p.scrollLeft,top:100-p.scrollTop})};p.querySelector=()=>stage;return p}
+const panes=[pane(0),pane(520)];ctx.row={dataset:{name:'a',zoom:100},querySelector:()=>({}),querySelectorAll:()=>panes};
 ctx.pane=panes[1];
 vm.runInContext("state={folder:'test',progress:{items:{a:{crop:[.2,.2,.4,.4],rotation:12.3}}}};var before=JSON.stringify(state.progress);applyZoom(row,200,pane,[720,250])",ctx);
 assert.equal(panes[1].scrollLeft,200);assert.equal(panes[1].scrollTop,150);
-assert.equal(panes[0].scrollLeft,200);assert.equal(panes[0].scrollTop,150);
+assert.equal(panes[0].scrollLeft,0);assert.equal(panes[0].scrollTop,0);assert.equal(panes[0].querySelector().style.width,'100%');
 vm.runInContext('applyZoom(row,400,pane,[720,250])',ctx);
 assert.equal(panes[1].scrollLeft,600);assert.equal(panes[1].scrollTop,450);
 assert.equal(vm.runInContext('JSON.stringify(state.progress)===before',ctx),true);
@@ -17,7 +17,7 @@ vm.runInContext('applyZoom(row,100)',ctx);
 assert.equal(panes[1].scrollLeft,0);assert.equal(panes[1].scrollTop,0);
 assert.equal(ctx.row.dataset.zoom,100);
 vm.runInContext('applyZoom(row,1200)',ctx);assert.equal(ctx.row.dataset.zoom,800);
-console.log('PASS: pointer-anchored local zoom, synchronized original/editor, fit reset, zoom limit, crop and rotation unchanged');
+console.log('PASS: pointer-anchored local zoom, fixed original, independent editor, fit reset, zoom limit, crop and rotation unchanged');
 for(const p of panes){p.dataset={};Object.defineProperty(p,'clientHeight',{get:()=>parseFloat(p.style.height)||500})}
 vm.runInContext("applyZoom(row,100);item('a').rotation=0;compactViewport(row,{w:120,h:80})",ctx);
 assert.ok(panes[0].clientHeight<500,'Landscape view should remove unused vertical canvas space');
@@ -27,8 +27,8 @@ const height=panes[1].clientHeight;
 vm.runInContext("row.dataset.zoom=400;compactViewport(row,{w:80,h:120})",ctx);
 assert.equal(panes[1].clientHeight,height,'Zoomed viewport must retain its height');
 console.log('PASS: compact landscape viewport, paired heights, centered full image, stable height while zoomed');
-const unequal=[pane(0,300),pane(320,700)];ctx.row2={dataset:{name:'a',zoom:100},querySelectorAll:()=>unequal};ctx.source=unequal[1];
+const unequal=[pane(0,300),pane(320,700)];ctx.row2={dataset:{name:'a',zoom:100},querySelector:()=>({}),querySelectorAll:()=>unequal};ctx.source=unequal[1];
 vm.runInContext('applyZoom(row2,200,source,[670,350])',ctx);
-assert.equal(unequal[1].scrollLeft,350);assert.equal(unequal[0].scrollLeft,150,'3:7 panes must zoom to the same normalized image point');
-assert.equal(unequal[1].scrollTop,250);assert.equal(unequal[0].scrollTop,250*300/700);
-console.log('PASS: synchronized zoom across 30% original and 70% editor widths');
+assert.equal(unequal[1].scrollLeft,350);assert.equal(unequal[0].scrollLeft,0,'Original pane must remain unchanged');
+assert.equal(unequal[1].scrollTop,250);assert.equal(unequal[0].scrollTop,0);
+console.log('PASS: independent editor zoom across 30% original and 70% editor widths');

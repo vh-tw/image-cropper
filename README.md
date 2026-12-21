@@ -10,17 +10,17 @@ A buildless, browser-only image editor. Images are processed on the visitor's ow
 2. Compare the original on the left (30%) with the editable image on the right (70%). Use **Fullscreen** to expand the workspace; click **Exit Fullscreen** or press Escape to return.
 3. Resize the crop using its eight handles. Drag inside to move it; gestures outside do not replace it.
 4. Drag the ↻ handle or change the angle for free 360° rotation. The crop automatically fits inside the actual image. The 90° buttons turn the crop and image together.
-5. Wheel over the actual image to pan it; wheel over empty space to scroll the page. Ctrl + wheel zooms around the pointer, up to 800%. Space + drag / middle-button drag pans. Fit to View resets the zoom.
+5. Wheel over the actual image to pan it; wheel over empty space to scroll the page. Ctrl + wheel over the right editor zooms around the pointer, up to 800%. The left original keeps its own fixed scale and is never synchronized with editor zoom or pan. Space + drag / middle-button drag pans. Fit to View resets the zoom.
 6. Each image has independent Undo / Redo, including rotation and reset. Ctrl + Z / Ctrl + Y / Ctrl + Shift + Z act on the hovered image. Fifty undo steps are retained per image.
-7. **Save All / Save Edited** always opens a destination folder picker and creates a new timestamped `cropped-results-*` subfolder and writes images one at a time, without adding a progress JSON file. Existing originals/results are not overwritten. A separate **Download ZIP** button is under Help. Save buttons never automatically download ZIP files; unsupported browsers show guidance to use desktop Chrome/Edge.
+7. **Save Images** always opens a destination folder picker and creates a new timestamped `cropped-results-*` subfolder and writes images one at a time, without adding a progress JSON file. Existing originals/results are not overwritten. A separate **Download ZIP** button is alongside Save Images. Save buttons never automatically download ZIP files; unsupported browsers show guidance to use desktop Chrome/Edge.
 
-開啟資料夾或多張圖片後，即可左右對照、裁切、旋轉、縮放，每張圖片各有復原紀錄；不需逐張按完成。框外操作不改變原框，裁切範圍不超出實際圖片。預設直接儲存到你選擇的資料夾，建立新的帶時間結果子資料夾；不覆蓋原圖或先前輸出。也可展開說明，另外按「Download ZIP」。兩個 Save 按鈕不會自動轉成 ZIP；不支援直接寫入時會提示改用電腦版 Chrome 或 Edge。
+開啟資料夾或多張圖片後，即可左右對照、裁切、旋轉、縮放，每張圖片各有復原紀錄；不需逐張按完成。框外操作不改變原框，裁切範圍不超出實際圖片。預設直接儲存到你選擇的資料夾，建立新的帶時間結果子資料夾；不覆蓋原圖或先前輸出。也可另外按「Download ZIP」。「儲存圖片」不會自動轉成 ZIP；不支援直接寫入時會提示改用電腦版 Chrome 或 Edge。
 
 ## Progress / 進度
 
 - Images and progress are stored in IndexedDB on this browser/device when storage permits. Reopening the same site restores the last session.
 - Selecting the same unchanged image collection restores its settings using filenames, sizes and modification times.
-- **Save Progress** downloads a JSON backup. To restore it, select the matching original image collection, then use **Restore Progress**. The backup does not include originals.
+- **Export Progress** downloads a JSON backup. To restore it, select the matching original image collection, then use **Import Progress**. The backup does not include originals.
 - Browser storage has quotas and can be cleared or evicted. A visible warning appears if caching or saving fails. Keep progress backups and your originals.
 - Private/incognito sessions may not retain data after closing. Different browsers and devices do not share progress.
 - Folder imports exclude `裁切結果`, `cropped-results` and timestamped `cropped-results-*` output directories to avoid reimporting generated images.
@@ -49,7 +49,12 @@ Node 24+ and pnpm 11.25.0: `pnpm install --frozen-lockfile`, then `pnpm test`. P
 
 Vendored libraries are pinned and include their license files and SHA-256 manifest. See `vendor/manifest.json`. `scripts/vendor.py` refreshes the same pinned versions from the official npm registry.
 
-The compact toolbar keeps English labels above Chinese subtitles while taking approximately half the former desktop header height. Help, privacy details and progress backup tools are collapsed by default. Folder writes require your explicit browser permission and remain on your device. Cancelling the destination picker does not export files.
+The compact toolbar has English / 中文 / Fullscreen at the top right. The second row shows Open Folder, Open Images, Import Progress, then Format, Save Images, Download ZIP and Export Progress. Help stays visible as one small line. There is no edited-only export button or image filter. The white workspace separates images with a single horizontal divider.
 
-Image exports (folder and ZIP) no longer include `crop-progress.json`. Local browser autosave continues unchanged; JSON backups are available only through the explicit **Save Progress** action.
-圖片輸出不會自動附加進度 JSON；瀏覽器自動儲存仍保留，只有手動按「Save Progress」才下載進度備份。全螢幕按鈕可切換返回，也可按 Esc；原圖與編輯圖寬度比例為 3:7。
+Brightness ranges from -50% to +50% for each image. It affects the editor and exported pixels; originals stay unchanged. Brightness is included in autosave, progress JSON and each image's undo/redo history. Older progress files use 0% brightness.
+
+Enter moves to the next image and fits its editor to view. Shift + Enter returns to the previous image while retaining that image's zoom. Typing in an angle/brightness field uses the first Enter to confirm the number; press Enter again to navigate. No completion checkboxes are required.
+
+Image exports (folder and ZIP) do not include crop-progress.json. Only Export Progress downloads that JSON file. Select the original images and use Import Progress to restore it. Folder writes remain local and cancelling the destination picker exports nothing.
+
+English／中文可直接切換；進度按鈕與其他操作同列。每張圖可調整亮度，支援復原與重做，輸出圖片也會套用亮度。Enter 移至下一張並適合視窗，Shift＋Enter 回上一張。原圖與編輯圖維持 3:7，只有右邊縮放；圖片之間以細線分隔。

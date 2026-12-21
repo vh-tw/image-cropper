@@ -1,6 +1,6 @@
 const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/strict'),G=require('../geometry.js');
-const ctx={Geometry:G,document:{querySelector:()=>({content:'test'})},window:{},setTimeout,clearTimeout,requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}};vm.createContext(ctx);
-const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("$('#exportEdited').onclick")),ctx);
+const ctx={Geometry:G,document:{querySelector:()=>({content:'test'})},window:{},setTimeout,clearTimeout,requestAnimationFrame:()=>1,cancelAnimationFrame:()=>{}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);
+const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("/* Initialize UI */")),ctx);
 const c={clientWidth:500,getBoundingClientRect:()=>({left:0,top:0,width:500,height:500}),setPointerCapture(){},hasPointerCapture:()=>false,style:{}};
 ctx.row={querySelector:selector=>selector==='.editor'?c:{disabled:false}};
 vm.runInContext("state={folder:'test',progress:{items:{a:{layout:'fixed-square-v2',rotation:0,crop:G.frame(120,80),edited:false},b:{layout:'fixed-square-v2',rotation:0,crop:G.frame(120,80),edited:false}}}};cache.set('a',{w:120,h:80});setActive=()=>{};draw=()=>{};changed=()=>{};var original=G.snapshot(item('a'));bindCanvas(row,'a')",ctx);
@@ -28,3 +28,7 @@ vm.runInContext("setAngle(row,'a',37.4);finishAngle(row,'a')",ctx);
 assert.ok(G.contains(vm.runInContext("item('a').crop",ctx),120,80,37.4));
 vm.runInContext("undoRedo(row,'a','undo')",ctx);assert.equal(vm.runInContext("item('a').rotation",ctx),0);
 console.log('PASS: pointer resize boundaries, grouped drag undo, redo, independent image histories, ignore outside image, free rotation containment and undo');
+vm.runInContext("setBrightness(row,'a',-10);setBrightness(row,'a',-30);finishAngle(row,'a');undoRedo(row,'a','undo')",ctx);
+assert.equal(vm.runInContext("item('a').brightness",ctx),0,'One brightness gesture should be one undo step');
+vm.runInContext("undoRedo(row,'a','redo')",ctx);assert.equal(vm.runInContext("item('a').brightness",ctx),-30);
+assert.equal(vm.runInContext("item('b').brightness||0",ctx),0,'Brightness histories must be independent');
