@@ -79,7 +79,37 @@ const Client=(()=>{
     download(blob,'cropped-images-'+new Date().toISOString().replace(/[:.]/g,'-')+'.zip');return {count,folder:'ZIP download prepared / ZIP 下載已準備完成',errors};
   }
   async function backup(progress){await initialized;download(new Blob([JSON.stringify({app:'image-crop-studio',version:1,workspace:current.key,manifest:current.entries.map(({name,file})=>[name,file.size,file.lastModified]),progress},null,2)],{type:'application/json'}),'crop-progress.json')}
-  async function importProgress(){await initialized;if(!current.entries.length)throw Error('Select the original images first / 請先選取原始圖片');const files=await chooseInput(document.querySelector('#progressPicker'));if(!files.length)return {changed:false};const raw=JSON.parse(await files[0].text());if(raw.workspace&&raw.workspace!==current.key)throw Error('This progress belongs to different images. Select the matching original folder.\n此進度對應其他圖片，請先選取相符的原始資料夾。');const clean=validateProgress(raw.progress||raw);const names=new Set(current.entries.map(e=>e.name));for(const name of Object.keys(clean.items))if(!names.has(name))delete clean.items[name];await save(clean);return {changed:true}}
+  function progressImageNames(raw){
+    const normalize=name=>name.normalize('NFC'),names=new Map();
+    for(const {name,file}of current.entries){const key=normalize(name);if(names.has(key))throw Error('Ambiguous image names / 圖片名稱無法唯一對應');names.set(key,{name,size:file.size})}
+    // Workspace IDs include lastModified for local autosave isolation. Downloads
+    // and ZIP extraction change that metadata, so shared backups use their
+    // image manifest instead: every relative name and byte size must match.
+    if(raw.manifest!==undefined){
+      if(!Array.isArray(raw.manifest)||!raw.manifest.length)throw Error('Invalid image manifest / 進度檔的圖片清單無效');
+      const expected=new Set(),missing=[],different=[];
+      for(const entry of raw.manifest){
+        if(!Array.isArray(entry)||typeof entry[0]!=='string'||!Number.isSafeInteger(entry[1])||entry[1]<0)throw Error('Invalid image manifest / 進度檔的圖片清單無效');
+        const [name,size]=entry,key=normalize(name);if(expected.has(key))throw Error('Ambiguous image names in progress / 進度檔的圖片名稱重複');expected.add(key);
+        const target=names.get(key);if(!target)missing.push(name);else if(target.size!==size)different.push(name);
+      }
+      if(expected.size!==names.size||missing.length||different.length){
+        const examples=(missing.length?missing:different).slice(0,3).join(', ');
+        throw Error('This progress belongs to different images. Expected '+expected.size+' images; selected '+names.size+'.'+(examples?' Check: '+examples:'')+'\n進度檔需要 '+expected.size+' 張相符原圖，目前選取 '+names.size+' 張。'+(examples?(missing.length?'缺少圖片：':'檔案大小不同：')+examples:'請選取包含原始圖片的資料夾。'));
+      }
+    }else if(raw.workspace&&raw.workspace!==current.key){
+      throw Error('This older progress file has no image manifest. Select its original image collection.\n這份舊進度檔沒有圖片清單，請選取原本的圖片批次。');
+    }
+    return names;
+  }
+  async function importProgress(){
+    await initialized;if(!current.entries.length)throw Error('Select the original images first / 請先選取原始圖片');
+    const files=await chooseInput(document.querySelector('#progressPicker'));if(!files.length)return {changed:false};
+    const raw=JSON.parse(await files[0].text()),clean=validateProgress(raw.progress||raw),names=progressImageNames(raw),items=Object.create(null);
+    for(const [name,settings]of Object.entries(clean.items)){const target=names.get(name.normalize('NFC'));if(target)items[target.name]=settings}
+    clean.items=items;clean.last=clean.last?names.get(clean.last.normalize('NFC'))?.name||null:null;
+    await save(clean);return {changed:true};
+  }
   async function api(path,data){await initialized;if(path==='state')return state();if(path==='choose')return choose();if(path==='save'){if(data.folder!==current.key)throw Error('Folder changed; reload / 資料夾已改變');await save(data.progress);return {ok:true}}throw Error('Unsupported local operation')}
   return {api,choose,preview,exportImages,backup,importProgress,validateProgress,outputName,supportsFolder,chooseOutputDirectory};
 })();
