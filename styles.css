@@ -13,3 +13,12 @@ header{position:sticky;top:0}.photo{scroll-margin-top:calc(var(--header-height,1
 .workspace-head{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,7fr);gap:14px;margin-bottom:6px;align-items:start}.original-heading,.editor-label{font-size:11px;color:var(--muted)}.original-heading small{display:block;font-size:10px;margin-top:4px}.editor-heading{min-width:0}.editor-label{display:block;margin-bottom:5px}.editor-heading .tools{margin-bottom:0}.editor-heading .tools label{flex-wrap:wrap}.editor-heading .view-tools{justify-content:flex-start;margin-top:5px}.editor-heading .view-tools label{flex-wrap:wrap}.pane{aspect-ratio:auto;height:220px;scrollbar-width:none}.pane::-webkit-scrollbar{display:none}.stage{min-width:0}.pair{min-height:0}
 @media(max-width:1005px){.toolbar-line{flex-wrap:wrap;gap:5px 10px}.toolbar-line .language-actions{margin-left:auto}.toolbar-line .actions{order:3;flex-basis:100%;justify-content:space-between}.header-details .header-status{display:none}}
 @media(max-width:650px){.toolbar-line .actions{flex-wrap:wrap;gap:6px}.toolbar-line .input-actions,.toolbar-line .output-actions{flex-wrap:wrap}.toolbar-line .output-actions{margin-left:0;justify-content:flex-start}.workspace-head{gap:8px}.history-tools{flex-wrap:wrap}.editor-heading .tools input[type=range]{width:65px}.editor-heading .tools input[type=number]{width:58px}.editor-heading .view-tools input[type=range]{width:75px}.toolbar-line .brand{flex-basis:auto}}
+
+/* Three aligned columns: original / editor controls and canvas / live crop. */
+.workspace-head,.pair{grid-template-columns:minmax(0,2fr) minmax(0,6fr) minmax(0,2fr)}
+.workspace-head>*,.tools>*,.view-tools>*{min-width:0;max-width:100%}.history-tools{flex-wrap:wrap}
+.preview-heading{font-size:11px;color:var(--muted);overflow-wrap:anywhere}
+.original-heading{overflow-wrap:anywhere}.preview-pane{display:grid;place-items:center}
+.pane:first-child,.preview-pane{overflow:hidden;touch-action:pan-y;user-select:none}
+.pane:first-child canvas,.cropped-preview{pointer-events:none;user-select:none;touch-action:pan-y}
+.cropped-preview{display:block;width:100%;height:100%;object-fit:contain;min-width:0;min-height:0}

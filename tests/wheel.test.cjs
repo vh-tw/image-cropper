@@ -2,8 +2,8 @@ const vm=require('node:vm'),fs=require('node:fs'),assert=require('node:assert/st
 const page=[];const ctx={Geometry:G,document:{querySelector:()=>({content:'test'})},window:{innerHeight:900,scrollBy:v=>page.push(v)}};vm.createContext(ctx);vm.runInContext(fs.readFileSync(__dirname+'/../i18n.js','utf8'),ctx);
 const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.slice(0,code.indexOf("/* Initialize UI */")),ctx);
 const row={dataset:{name:'a',zoom:200}},canvas={getBoundingClientRect:()=>({left:0,top:0,width:500,height:500})};
-let original=false;
-const pane={clientHeight:300,scrollTop:0,scrollLeft:0,closest:()=>row,querySelector:s=>s==='canvas'?canvas:s==='.original'&&original?canvas:null};
+let original=false,preview=false;
+const pane={clientHeight:300,scrollTop:0,scrollLeft:0,closest:()=>row,querySelector:s=>s==='canvas'?canvas:(s==='.original'&&original||s==='.cropped-preview'&&preview)?canvas:null};
 ctx.pane=pane;vm.runInContext("state={progress:{items:{a:{rotation:0}}}};cache.set('a',{w:120,h:80});var zoomCalls=0;setActive=()=>{};applyZoom=(row,value)=>{zoomCalls++;lastZoom=value};var lastZoom=0",ctx);
 function wheel(x,y,extra={}){const e={target:{closest:()=>pane},clientX:x,clientY:y,deltaY:30,deltaX:0,deltaMode:0,ctrlKey:false,preventDefault(){this.prevented=true},...extra};ctx.e=e;vm.runInContext('handleWheel(e)',ctx);return e}
 assert.ok(wheel(250,250).prevented);assert.equal(pane.scrollTop,30);assert.equal(page.length,0);
@@ -17,6 +17,6 @@ gesture(20);assert.ok(Math.abs(vm.runInContext('lastZoom',ctx)*larger-40000)<1e-
 gesture(-10000);assert.ok(vm.runInContext('lastZoom',ctx)<324,'Large events must be capped to prevent jumps');
 gesture(-1,1);assert.ok(Math.abs(vm.runInContext('lastZoom',ctx)-200*Math.exp(.096))<1e-9,'Line deltas should use the same sensitivity');
 vm.runInContext("item('a').rotation=45",ctx);wheel(75,140);assert.equal(page.length,2,'Rotated image corner blank should scroll page');
-original=true;wheel(75,140);assert.equal(pane.scrollTop,92,'Original pane should use unrotated image bounds');
+original=true;wheel(75,140);assert.equal(pane.scrollTop,62,'Original image must remain fixed');original=false;preview=true;wheel(250,250);assert.equal(pane.scrollTop,62,'Crop preview must remain fixed');const previousCalls=vm.runInContext('zoomCalls',ctx);wheel(250,250,{ctrlKey:true});assert.equal(vm.runInContext('zoomCalls',ctx),previousCalls,'Crop preview must not zoom');
 const outside=wheel(0,0,{target:{closest:()=>null}});assert.equal(outside.prevented,undefined,'Page background uses normal browser scrolling');
 console.log('PASS: image-only wheel pan, gray-space page scroll, rotated/original hit detection, line delta, Ctrl zoom, normal page background');

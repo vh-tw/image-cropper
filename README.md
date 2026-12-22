@@ -59,3 +59,5 @@ Image controls sit above the right editor. Enter moves to the next image and fit
 Image exports (folder and ZIP) do not include crop-progress.json. Only Export Progress downloads that JSON file. Select the original images and use Import Progress to restore it. Folder writes remain local and cancelling the destination picker exports nothing.
 
 English／中文可直接切換；進度按鈕與其他操作同列。每張圖可調整亮度，支援復原與重做，輸出圖片也會套用亮度。Enter 移至下一張並適合視窗，Shift＋Enter 回上一張。原圖與編輯圖維持 3:7，只有右邊縮放；圖片之間以細線分隔。
+
+The workspace has three columns: read-only Original (20%), Editor (60%), and live Crop Preview (20%). All per-image controls stay above the middle editor. The side images cannot be panned or zoomed; scrolling there moves the page. Crop Preview shows the current crop with rotation and brightness applied, without editing handles or grid lines.

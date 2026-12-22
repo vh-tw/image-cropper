@@ -39,6 +39,7 @@ function availableImageHeight(row){
 function compactViewport(row,im){
   const height=availableImageHeight(row),panes=[...row.querySelectorAll('.pane')];
   for(const [index,pane]of panes.entries()){
+    if(index>1){pane.style.height=height+'px';continue}
     const multiplier=index===1?Number(row.dataset.zoom||100)/100:1;
     if(index===1&&multiplier>1&&pane.dataset.baseSize)continue;
     const angle=index===0?0:item(row.dataset.name).rotation,width=pane.clientWidth||500,key=[width,height,angle,im.w,im.h].join('|');
@@ -57,6 +58,7 @@ function repaint(row){const im=cache.get(row.dataset.name);if(!im)return;paintSo
 async function loadDetail(row,n){const im=cache.get(n);if(!im||im.detail||im.loadingDetail)return;im.loadingDetail=true;try{const result=await Client.preview(Number(row.dataset.index),true),bitmap=result.bitmap;if(!row.isConnected||cache.get(n)!==im){bitmap.close();return}im.bitmap.close();im.bitmap=bitmap;im.detail=true;repaint(row)}catch(e){if(row.isConnected)notice(t('detailFailed')+e.message)}finally{im.loadingDetail=false}}
 function handleWheel(e){
   const pane=e.target.closest?.('.pane'),row=pane?.closest('.photo');if(!row)return;
+  if(pane.querySelector('.original')||pane.querySelector('.cropped-preview')){if(e.ctrlKey)e.preventDefault();return}
   const im=cache.get(row.dataset.name),canvas=pane.querySelector('canvas');
   const rect=canvas?.getBoundingClientRect();
   const inside=im&&rect&&G.contains([(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,0,0],im.w,im.h,pane.querySelector('.original')?0:item(row.dataset.name).rotation);
@@ -68,7 +70,7 @@ function handleWheel(e){
   else window.scrollBy({left:dx,top:dy,behavior:'instant'});
 }
 function bindViewport(row){const panes=[...row.querySelectorAll('.pane')];
-  for(const pane of panes){
+  for(const pane of panes.slice(1,2)){
     let pan;pane.addEventListener('pointerdown',e=>{if(!(spaceDown||e.button===1))return;e.preventDefault();e.stopPropagation();pan={x:e.clientX,y:e.clientY,left:pane.scrollLeft,top:pane.scrollTop};pane.setPointerCapture(e.pointerId);pane.classList.add('panning')},true);
     pane.addEventListener('pointermove',e=>{if(!pan)return;e.preventDefault();e.stopPropagation();pane.scrollLeft=pan.left+pan.x-e.clientX;pane.scrollTop=pan.top+pan.y-e.clientY},true);
     const end=e=>{if(!pan)return;e.stopPropagation();pan=null;pane.classList.remove('panning');if(pane.hasPointerCapture(e.pointerId))pane.releasePointerCapture(e.pointerId)};pane.addEventListener('pointerup',end,true);pane.addEventListener('pointercancel',end,true);
@@ -79,7 +81,17 @@ function knob(c,canvas){const [x,y,w]=c,px=1/(canvas.clientWidth||500);return [M
 function requestDraw(row,n){if(pendingDraws.has(row))return;pendingDraws.set(row,requestAnimationFrame(()=>{pendingDraws.delete(row);if(row.isConnected)draw(row,n)}))}
 function cancelDraw(row){if(pendingDraws.has(row)){cancelAnimationFrame(pendingDraws.get(row));pendingDraws.delete(row)}}
 function paintSource(c,im,angle,brightness=0){const pixels=Math.min(4096,Math.max(1400,Math.ceil(c.clientWidth*(window.devicePixelRatio||1))));const ctx=c.getContext('2d');if(c._paint?.bitmap===im.bitmap&&c._paint.angle===angle&&c._paint.brightness===brightness&&c.width===pixels)return ctx;if(c.width!==pixels){c.width=pixels;c.height=pixels}const s=c.width,d=Math.hypot(im.w,im.h)*1.12;ctx.clearRect(0,0,s,s);ctx.fillStyle='#fff';ctx.fillRect(0,0,s,s);ctx.save();ctx.translate(s/2,s/2);ctx.rotate(angle*Math.PI/180);ctx.filter='brightness('+(1+brightness/100)+')';ctx.drawImage(im.bitmap,-im.w/d*s/2,-im.h/d*s/2,im.w/d*s,im.h/d*s);ctx.restore();c._paint={bitmap:im.bitmap,angle,brightness};return ctx}
-function draw(row,n){cancelDraw(row);const im=cache.get(n),c=row.querySelector('.editor');if(!im||!c)return;const it=item(n);compactViewport(row,im);paintSource(row.querySelector('.picture'),im,it.rotation,it.brightness||0);const pixels=Math.min(2048,Math.max(700,Math.ceil(c.clientWidth*(window.devicePixelRatio||1))));if(c.width!==pixels){c.width=pixels;c.height=pixels}const ctx=c.getContext('2d'),s=c.width,scale=s/(c.clientWidth||500),[x,y,w,h]=it.crop.map(v=>v*s);ctx.clearRect(0,0,s,s);
+function drawCropPreview(row,picture,crop){
+  const canvas=row.querySelector('.cropped-preview');if(!canvas)return;
+  const ratio=crop[2]/crop[3],limit=1400,dpr=Math.min(2,window.devicePixelRatio||1);
+  let w=Math.max(1,Math.round((canvas.clientWidth||300)*dpr)),h=Math.max(1,Math.round(w/ratio));
+  if(h>limit){h=limit;w=Math.max(1,Math.round(h*ratio))}if(w>limit){w=limit;h=Math.max(1,Math.round(w/ratio))}
+  const key=[w,h,...crop].join('|');if(canvas._source===picture._paint&&canvas._cropKey===key)return;
+  if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h}
+  const ctx=canvas.getContext('2d'),s=picture.width;ctx.clearRect(0,0,w,h);ctx.drawImage(picture,crop[0]*s,crop[1]*s,crop[2]*s,crop[3]*s,0,0,w,h);
+  canvas._source=picture._paint;canvas._cropKey=key;
+}
+function draw(row,n){cancelDraw(row);const im=cache.get(n),c=row.querySelector('.editor');if(!im||!c)return;const it=item(n);compactViewport(row,im);paintSource(row.querySelector('.picture'),im,it.rotation,it.brightness||0);drawCropPreview(row,row.querySelector('.picture'),it.crop);const pixels=Math.min(2048,Math.max(700,Math.ceil(c.clientWidth*(window.devicePixelRatio||1))));if(c.width!==pixels){c.width=pixels;c.height=pixels}const ctx=c.getContext('2d'),s=c.width,scale=s/(c.clientWidth||500),[x,y,w,h]=it.crop.map(v=>v*s);ctx.clearRect(0,0,s,s);
 ctx.strokeStyle='#2563eb';ctx.lineWidth=2.5*scale;ctx.strokeRect(x,y,w,h);ctx.save();ctx.beginPath();ctx.rect(x,y,w,h);ctx.clip();ctx.strokeStyle='#ffffff66';ctx.lineWidth=scale;for(let i=1;i<3;i++){ctx.beginPath();ctx.moveTo(x+w*i/3,y);ctx.lineTo(x+w*i/3,y+h);ctx.moveTo(x,y+h*i/3);ctx.lineTo(x+w,y+h*i/3);ctx.stroke()}ctx.restore();ctx.fillStyle='white';ctx.strokeStyle='#2563eb';for(const [a,b]of handles(it.crop)){const size=12*scale;ctx.fillRect(a*s-size/2,b*s-size/2,size,size);ctx.strokeRect(a*s-size/2,b*s-size/2,size,size)}
 const k=knob(it.crop,c);ctx.beginPath();ctx.moveTo(x+w/2,y);ctx.lineTo(k[0]*s,k[1]*s);ctx.strokeStyle='#2563eb';ctx.lineWidth=2*scale;ctx.stroke();ctx.beginPath();ctx.arc(k[0]*s,k[1]*s,17*scale,0,Math.PI*2);ctx.fillStyle='#fff';ctx.fill();ctx.stroke();ctx.fillStyle='#2563eb';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font=`${21*scale}px Segoe UI`;ctx.fillText('↻',k[0]*s,k[1]*s+scale);badge(row,n);
 const input=row.querySelector('.angle'),slider=row.querySelector('.angle-slider');if(document.activeElement!==input&&Number(input.value)!==Number(it.rotation.toFixed(1)))input.value=Number(it.rotation.toFixed(1));if(document.activeElement!==slider&&Number(slider.value)!==it.rotation)slider.value=it.rotation;
