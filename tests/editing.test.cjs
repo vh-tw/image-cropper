@@ -32,3 +32,20 @@ vm.runInContext("setBrightness(row,'a',-10);setBrightness(row,'a',-30);finishAng
 assert.equal(vm.runInContext("item('a').brightness",ctx),0,'One brightness gesture should be one undo step');
 vm.runInContext("undoRedo(row,'a','redo')",ctx);assert.equal(vm.runInContext("item('a').brightness",ctx),-30);
 assert.equal(vm.runInContext("item('b').brightness||0",ctx),0,'Brightness histories must be independent');
+
+// Normal release, cancellation and capture loss all retain the last valid edit.
+for(const resize of [false,true])for(const ending of ['onpointerup','onpointercancel','onlostpointercapture']){
+ vm.runInContext("state.progress.items.a={layout:'fixed-square-v2',rotation:0,brightness:0,crop:[.4,.35,.2,.2],edited:true};bindCanvas(row,'a')",ctx);
+ const initial=vm.runInContext("JSON.stringify(item('a').crop)",ctx),start=resize?[300,275]:[250,225];
+ c.onpointerdown(event(...start));c.onpointermove(event(start[0]+20,start[1]+15));const during=vm.runInContext("JSON.stringify(item('a').crop)",ctx);assert.notEqual(during,initial);
+ c[ending](event(start[0]+20,start[1]+15));c.onpointerup(event(start[0]+20,start[1]+15));c.onlostpointercapture(event(start[0]+20,start[1]+15));
+ assert.equal(vm.runInContext("JSON.stringify(item('a').crop)",ctx),during,ending+' must preserve '+(resize?'resize':'move'));
+ assert.equal(vm.runInContext("item('a').history.undo.length",ctx),1,'One edit must create exactly one undo step');
+ vm.runInContext("undoRedo(row,'a','undo')",ctx);assert.equal(vm.runInContext("JSON.stringify(item('a').crop)",ctx),initial);
+}
+vm.runInContext("state.progress.items.a={layout:'fixed-square-v2',rotation:0,crop:[.4,.35,.2,.2],edited:true};bindCanvas(row,'a')",ctx);
+c.onpointerdown(event(300,275));c.onpointermove(event(320,290));const valid=vm.runInContext("JSON.stringify(item('a').crop)",ctx);
+c.onpointermove(event(201,176));c.onpointerup(event(201,176));assert.equal(vm.runInContext("JSON.stringify(item('a').crop)",ctx),valid,'Too-small resize must retain last valid size instead of jumping to gesture start');
+vm.runInContext("state.progress.items.a={layout:'fixed-square-v2',rotation:0,crop:[.4,.3,.006,.35],edited:true};bindCanvas(row,'a')",ctx);
+c.onpointerdown(event(201.5,193.75));c.onpointermove(event(221.5,203.75));const narrow=vm.runInContext("JSON.stringify(item('a').crop)",ctx);c.onpointerup(event(221.5,203.75));assert.equal(vm.runInContext("JSON.stringify(item('a').crop)",ctx),narrow,'Moving an existing narrow crop must not reset its position');
+console.log('PASS: move/resize release and capture loss, grouped undo, last valid resize and narrow crop move');
