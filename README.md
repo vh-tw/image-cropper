@@ -21,7 +21,7 @@ A buildless, browser-only image editor. Images are processed on the visitor's ow
 - Images and progress are stored in IndexedDB on this browser/device when storage permits. Reopening the same site restores the last session.
 - Selecting the same unchanged image collection restores its settings using filenames, sizes and modification times.
 - **Export Progress** downloads a JSON backup. To restore it, select the matching original image collection, then use **Import Progress**. The backup does not include originals.
-- Shared backups can be imported after downloading or extracting the same originals on another computer. Import compares all relative filenames and file byte sizes in the backup manifest, ignoring modification times and entry order. Unicode-equivalent filenames are mapped to the local spelling. Missing images, different sizes and ambiguous names are rejected before changing progress. Local autosave workspace IDs remain unchanged.
+- Import matches individual filenames (ignoring parent directories, Unicode normalization differences and case). Matched settings are applied; unmatched local settings stay intact. Missing and ambiguous duplicate names are skipped and counted. Different file sizes produce a warning rather than blocking import.
 - Browser storage has quotas and can be cleared or evicted. A visible warning appears if caching or saving fails. Keep progress backups and your originals.
 - Private/incognito sessions may not retain data after closing. Different browsers and devices do not share progress.
 - Folder imports exclude `裁切結果`, `cropped-results` and timestamped `cropped-results-*` output directories to avoid reimporting generated images.

@@ -79,36 +79,27 @@ const Client=(()=>{
     download(blob,'cropped-images-'+new Date().toISOString().replace(/[:.]/g,'-')+'.zip');return {count,folder:'ZIP download prepared / ZIP 下載已準備完成',errors};
   }
   async function backup(progress){await initialized;download(new Blob([JSON.stringify({app:'image-crop-studio',version:1,workspace:current.key,manifest:current.entries.map(({name,file})=>[name,file.size,file.lastModified]),progress},null,2)],{type:'application/json'}),'crop-progress.json')}
-  function progressImageNames(raw){
-    const normalize=name=>name.normalize('NFC'),names=new Map();
-    for(const {name,file}of current.entries){const key=normalize(name);if(names.has(key))throw Error('Ambiguous image names / 圖片名稱無法唯一對應');names.set(key,{name,size:file.size})}
-    // Workspace IDs include lastModified for local autosave isolation. Downloads
-    // and ZIP extraction change that metadata, so shared backups use their
-    // image manifest instead: every relative name and byte size must match.
-    if(raw.manifest!==undefined){
-      if(!Array.isArray(raw.manifest)||!raw.manifest.length)throw Error('Invalid image manifest / 進度檔的圖片清單無效');
-      const expected=new Set(),missing=[],different=[];
-      for(const entry of raw.manifest){
-        if(!Array.isArray(entry)||typeof entry[0]!=='string'||!Number.isSafeInteger(entry[1])||entry[1]<0)throw Error('Invalid image manifest / 進度檔的圖片清單無效');
-        const [name,size]=entry,key=normalize(name);if(expected.has(key))throw Error('Ambiguous image names in progress / 進度檔的圖片名稱重複');expected.add(key);
-        const target=names.get(key);if(!target)missing.push(name);else if(target.size!==size)different.push(name);
-      }
-      if(expected.size!==names.size||missing.length||different.length){
-        const examples=(missing.length?missing:different).slice(0,3).join(', ');
-        throw Error('This progress belongs to different images. Expected '+expected.size+' images; selected '+names.size+'.'+(examples?' Check: '+examples:'')+'\n進度檔需要 '+expected.size+' 張相符原圖，目前選取 '+names.size+' 張。'+(examples?(missing.length?'缺少圖片：':'檔案大小不同：')+examples:'請選取包含原始圖片的資料夾。'));
-      }
-    }else if(raw.workspace&&raw.workspace!==current.key){
-      throw Error('This older progress file has no image manifest. Select its original image collection.\n這份舊進度檔沒有圖片清單，請選取原本的圖片批次。');
-    }
-    return names;
-  }
   async function importProgress(){
     await initialized;if(!current.entries.length)throw Error('Select the original images first / 請先選取原始圖片');
     const files=await chooseInput(document.querySelector('#progressPicker'));if(!files.length)return {changed:false};
-    const raw=JSON.parse(await files[0].text()),clean=validateProgress(raw.progress||raw),names=progressImageNames(raw),items=Object.create(null);
-    for(const [name,settings]of Object.entries(clean.items)){const target=names.get(name.normalize('NFC'));if(target)items[target.name]=settings}
-    clean.items=items;clean.last=clean.last?names.get(clean.last.normalize('NFC'))?.name||null:null;
-    await save(clean);return {changed:true};
+    const raw=JSON.parse(await files[0].text()),incoming=validateProgress(raw.progress||raw),merged=validateProgress(current.progress);
+    const filename=name=>name.replace(/\\/g,'/').split('/').at(-1).normalize('NFC').toLowerCase();
+    const local=new Map(),sources=new Map(),sizes=new Map(),mapped=new Map();
+    const group=(map,key,value)=>{if(!map.has(key))map.set(key,new Set());map.get(key).add(value)};
+    for(const entry of current.entries)group(local,filename(entry.name),entry);
+    for(const name of Object.keys(incoming.items))group(sources,filename(name),name);
+    if(Array.isArray(raw.manifest))for(const entry of raw.manifest){if(!Array.isArray(entry)||typeof entry[0]!=='string')continue;group(sources,filename(entry[0]),entry[0]);if(Number.isSafeInteger(entry[1])&&entry[1]>=0)sizes.set(entry[0],entry[1])}
+    const report={applied:0,missing:0,ambiguous:0,sizeDifferent:0};
+    for(const [name,settings]of Object.entries(incoming.items)){
+      const key=filename(name),targets=local.get(key);
+      if(!targets){report.missing++;continue}
+      if(targets.size!==1||sources.get(key).size!==1){report.ambiguous++;continue}
+      const target=[...targets][0];merged.items[target.name]=settings;mapped.set(name,target.name);report.applied++;
+      if(sizes.has(name)&&sizes.get(name)!==target.file.size)report.sizeDifferent++;
+    }
+    if(mapped.has(incoming.last))merged.last=mapped.get(incoming.last);
+    if(report.applied)await save(merged);
+    return {changed:report.applied>0,...report};
   }
   async function api(path,data){await initialized;if(path==='state')return state();if(path==='choose')return choose();if(path==='save'){if(data.folder!==current.key)throw Error('Folder changed; reload / 資料夾已改變');await save(data.progress);return {ok:true}}throw Error('Unsupported local operation')}
   return {api,choose,preview,exportImages,backup,importProgress,validateProgress,outputName,supportsFolder,chooseOutputDirectory};

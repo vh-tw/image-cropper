@@ -15,7 +15,7 @@ test('folder selection, independent progress, session restore, undo history and 
  await b.api.backup(restored.progress);const backup=JSON.parse(await b.downloads[0].text());assert.equal(backup.progress.items['one.jpg'].rotation,12.3);
  const changed=structuredClone(restored.progress);changed.items['one.jpg'].rotation=90;await b.api.api('save',{folder:restored.folder,progress:changed});
  b.controls.get('#progressPicker').files=[new File([JSON.stringify(backup)],'progress.json')];await b.api.importProgress();const imported=(await b.api.api('state')).progress.items['one.jpg'];assert.equal(imported.rotation,12.3);assert.equal(imported.brightness,-25);assert.equal(imported.history.undo[0].brightness,0);
- const bad={...backup,workspace:'other-project',manifest:backup.manifest.map(([name,size,time])=>[name,size+1,time])};b.controls.get('#progressPicker').files=[new File([JSON.stringify(bad)],'bad.json')];await assert.rejects(()=>b.api.importProgress(),/different images/);
+ const bad={...backup,workspace:'other-project',manifest:backup.manifest.map(([name,size,time])=>[name,size+1,time])};b.controls.get('#progressPicker').files=[new File([JSON.stringify(bad)],'bad.json')];assert.equal((await b.api.importProgress()).sizeDifferent,1);
  const c=session(new IDBFactory());assert.equal((await c.api.api('state')).files.length,0);
 });
 
@@ -29,10 +29,10 @@ test('shared progress restores after download timestamps and folder names change
  backup.manifest.reverse();receiver.controls.get('#progressPicker').files=[new File([JSON.stringify(backup)],'shared-progress.json')];await receiver.api.importProgress();
  const restored=await receiver.api.api('state');assert.equal(restored.folder,selected.folder);assert.equal(restored.progress.items['one.jpg'].rotation,27.5);assert.equal(restored.progress.items['one.jpg'].brightness,-20);assert.equal(restored.progress.items['one.jpg'].history.undo.length,1);assert.equal(restored.progress.last,'one.jpg');
  const reloaded=session(receiverDB);assert.equal((await reloaded.api.api('state')).progress.items['one.jpg'].brightness,-20);
- // A real size mismatch, missing file or duplicate manifest must fail without replacing progress.
- for(const manifest of [backup.manifest.slice(1),backup.manifest.map(([n,size,time])=>[n,size+1,time]),[backup.manifest[0],backup.manifest[0]]]){
-  receiver.controls.get('#progressPicker').files=[new File([JSON.stringify({...backup,manifest})],'wrong.json')];await assert.rejects(()=>receiver.api.importProgress());assert.equal((await receiver.api.api('state')).progress.items['one.jpg'].rotation,27.5);
- }
+ // Filename matches still apply when sizes differ, with a warning count.
+ receiver.controls.get('#progressPicker').files=[new File([JSON.stringify({...backup,manifest:backup.manifest.map(([n,size,time])=>[n,size+1,time])})],'changed-size.json')];
+ const result=await receiver.api.importProgress();assert.equal(result.applied,1);assert.equal(result.sizeDifferent,1);
+
 });
 
 test('shared progress maps Unicode-equivalent filenames and last image to local names',async()=>{
@@ -50,4 +50,15 @@ test('cancel selection, reject malformed progress, collision-safe output names',
  assert.throws(()=>a.api.validateProgress(JSON.parse('{"items":{"__proto__":{"rotation":0}}}')),/name/);
  assert.equal(a.api.outputName('same.jpg','png'),'same.jpg.png');assert.equal(a.api.outputName('same.webp','png'),'same.webp.png');assert.equal(a.api.outputName('scan.tiff'),'scan.tiff.png');assert.equal(a.api.outputName('photo.jpg'),'photo.jpg');
  assert.equal(a.api.supportsFolder(),false);assert.throws(()=>a.api.chooseOutputDirectory(),/unavailable/);await assert.rejects(()=>a.api.exportImages(false,()=>{},{mode:'folder'}),/No ZIP/);
+});
+
+test('partial imports ignore folder prefixes, preserve unmatched edits and skip ambiguous names',async()=>{
+ const a=session(new IDBFactory()),names=['Wrapper/MATCH.PNG','Wrapper/keep.png','Wrapper/a/dup.png','Wrapper/b/dup.png'];
+ a.controls.get('#folderPicker').files=names.map(name=>{const f=new File(['original'],name.split('/').at(-1),{lastModified:1});Object.defineProperty(f,'webkitRelativePath',{value:'Downloaded/'+name});return f});await a.api.choose();
+ const snapshot=rotation=>({layout:'fixed-square-v2',rotation,brightness:0,crop:[.3,.3,.2,.2],edited:true}),state=await a.api.api('state');state.progress.items['Wrapper/keep.png']=snapshot(90);state.progress.last='Wrapper/keep.png';await a.api.api('save',{folder:state.folder,progress:state.progress});
+ const incoming={workspace:'different',manifest:[['match.png',99,5],['missing.png',8,5],['dup.png',8,5]],progress:{items:{'match.png':snapshot(25),'missing.png':snapshot(30),'dup.png':snapshot(35)},last:'match.png'}};
+ a.controls.get('#progressPicker').files=[new File([JSON.stringify(incoming)],'partial.json')];const result=await a.api.importProgress();assert.equal(result.applied,1);assert.equal(result.missing,1);assert.equal(result.ambiguous,1);assert.equal(result.sizeDifferent,1);
+ const restored=(await a.api.api('state')).progress;assert.equal(restored.items['Wrapper/MATCH.PNG'].rotation,25);assert.equal(restored.items['Wrapper/keep.png'].rotation,90);assert.equal(restored.last,'Wrapper/MATCH.PNG');assert.equal(Object.keys(restored.items).length,2);
+ incoming.progress.items={'elsewhere.png':snapshot(10)};incoming.progress.last='elsewhere.png';a.controls.get('#progressPicker').files=[new File([JSON.stringify(incoming)],'none.json')];assert.equal((await a.api.importProgress()).changed,false);assert.equal((await a.api.api('state')).progress.items['Wrapper/keep.png'].rotation,90);
+ incoming.progress.items={'a/match.png':snapshot(10),'b/match.png':snapshot(20)};incoming.manifest=[];a.controls.get('#progressPicker').files=[new File([JSON.stringify(incoming)],'ambiguous.json')];const ambiguous=await a.api.importProgress();assert.equal(ambiguous.applied,0);assert.equal(ambiguous.ambiguous,2);
 });
