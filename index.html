@@ -58,7 +58,7 @@
       <label><span data-i18n="brightness">Brightness</span><input class="brightness-slider" data-i18n-aria="brightness" type="range" min="-50" max="50" step="1" value="0"><input class="brightness" data-i18n-aria="brightness" type="number" min="-50" max="50" step="1" value="0">%</label>
       <div class="history-tools"><button type="button" class="undo" data-i18n="undo">Undo</button><button type="button" class="redo" data-i18n="redo">Redo</button><button type="button" class="reset" data-i18n="reset">Reset</button></div>
     </div>
-    <div class="view-tools"><label><span data-i18n="editorZoom">Editor zoom</span><input class="zoom" data-i18n-aria="editorZoom" type="range" min="100" max="800" value="100"><output class="zoom-label">100%</output></label><button type="button" class="fit" data-i18n="fit">Fit to View</button></div>
+    <div class="view-tools"><label><span data-i18n="editorZoom">Editor zoom</span><input class="zoom" data-i18n-aria="editorZoom" type="range" min="100" max="800" step="0.1" value="100"><output class="zoom-label">100%</output></label><button type="button" class="fit" data-i18n="fit">Fit to View</button></div>
       </div>
     </div>
     <div class="pair">
@@ -73,6 +73,6 @@
   <script src="./decoder.js"></script>
   <script src="./i18n.js?v=20261221"></script>
   <script src="./client.js?v=20261222-partial"></script>
-  <script src="./app.js?v=20261223-drag"></script>
+  <script src="./app.js?v=20261223-slow-zoom"></script>
 </body>
 </html>

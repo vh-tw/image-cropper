@@ -4,12 +4,18 @@ const code=fs.readFileSync(__dirname+'/../app.js','utf8');vm.runInContext(code.s
 const row={dataset:{name:'a',zoom:200}},canvas={getBoundingClientRect:()=>({left:0,top:0,width:500,height:500})};
 let original=false;
 const pane={clientHeight:300,scrollTop:0,scrollLeft:0,closest:()=>row,querySelector:s=>s==='canvas'?canvas:s==='.original'&&original?canvas:null};
-ctx.pane=pane;vm.runInContext("state={progress:{items:{a:{rotation:0}}}};cache.set('a',{w:120,h:80});var zoomCalls=0;setActive=()=>{};applyZoom=()=>zoomCalls++",ctx);
+ctx.pane=pane;vm.runInContext("state={progress:{items:{a:{rotation:0}}}};cache.set('a',{w:120,h:80});var zoomCalls=0;setActive=()=>{};applyZoom=(row,value)=>{zoomCalls++;lastZoom=value};var lastZoom=0",ctx);
 function wheel(x,y,extra={}){const e={target:{closest:()=>pane},clientX:x,clientY:y,deltaY:30,deltaX:0,deltaMode:0,ctrlKey:false,preventDefault(){this.prevented=true},...extra};ctx.e=e;vm.runInContext('handleWheel(e)',ctx);return e}
 assert.ok(wheel(250,250).prevented);assert.equal(pane.scrollTop,30);assert.equal(page.length,0);
 wheel(20,20);assert.equal(pane.scrollTop,30);assert.equal(page.at(-1).top,30);
 wheel(250,250,{deltaMode:1,deltaY:2});assert.equal(pane.scrollTop,62);
 wheel(250,250,{ctrlKey:true});assert.equal(vm.runInContext('zoomCalls',ctx),1);assert.equal(pane.scrollTop,62);
+const gesture=(delta,mode=0)=>wheel(250,250,{ctrlKey:true,deltaY:delta,deltaMode:mode});
+gesture(-1);const fine=vm.runInContext('lastZoom',ctx);assert.ok(fine>200&&fine<200.3,'Small pinch events should change zoom by about 0.1%, not 20%');
+gesture(-20);const larger=vm.runInContext('lastZoom',ctx);assert.ok(larger>fine&&larger<205,'Gesture magnitude should determine the zoom change');
+gesture(20);assert.ok(Math.abs(vm.runInContext('lastZoom',ctx)*larger-40000)<1e-7,'Opposite gestures should reverse each other');
+gesture(-10000);assert.ok(vm.runInContext('lastZoom',ctx)<217,'Large events must be capped to prevent jumps');
+gesture(-1,1);assert.ok(Math.abs(vm.runInContext('lastZoom',ctx)-200*Math.exp(.016))<1e-9,'Line deltas should use the same sensitivity');
 vm.runInContext("item('a').rotation=45",ctx);wheel(75,140);assert.equal(page.length,2,'Rotated image corner blank should scroll page');
 original=true;wheel(75,140);assert.equal(pane.scrollTop,92,'Original pane should use unrotated image bounds');
 const outside=wheel(0,0,{target:{closest:()=>null}});assert.equal(outside.prevented,undefined,'Page background uses normal browser scrolling');

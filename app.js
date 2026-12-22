@@ -14,7 +14,7 @@ function counts(){if(!state)return;const current=active?Number(active.row.datase
 function navigationButtons(){const index=active?Number(active.row.dataset.index):-1;$('#previous').disabled=busy||index<=0;$('#next').disabled=busy||!state?.files.length||index>=state.files.length-1}
 function badge(row,n){const yes=isEdited(n);const label=t(yes?'edited':'unmodified'),badgeElement=row.querySelector('.badge');if(badgeElement.textContent!==label)badgeElement.textContent=label;row.querySelector('.badge').classList.toggle('edited',yes);historyButtons(row,n)}
 function setActive(row,n){if(active?.row!==row){active?.row.classList.remove('active');active={row,n};row.classList.add('active');state.progress.last=n;zoomControls(row);changed()}}
-function zoomControls(row){zoom=Number(row?.dataset.zoom||100);if(!row)return;row.querySelector('.zoom').value=zoom;row.querySelector('.zoom-label').textContent=zoom+'%'}
+function zoomControls(row){zoom=Number(row?.dataset.zoom||100);if(!row)return;row.querySelector('.zoom').value=zoom;row.querySelector('.zoom-label').textContent=Number(zoom.toFixed(1))+'%'}
 function applyZoom(row,value,source,point){
   if(!row)return;const panes=[...row.querySelectorAll('.pane')];if(source&&source!==panes[1])return;source=panes[1];
   value=Math.max(100,Math.min(800,value));
@@ -60,7 +60,7 @@ function handleWheel(e){
   const im=cache.get(row.dataset.name),canvas=pane.querySelector('canvas');
   const rect=canvas?.getBoundingClientRect();
   const inside=im&&rect&&G.contains([(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,0,0],im.w,im.h,pane.querySelector('.original')?0:item(row.dataset.name).rotation);
-  if(e.ctrlKey){if(!inside||!e.deltaY)return;e.preventDefault();if(busy||pane.querySelector('.original'))return;setActive(row,row.dataset.name);applyZoom(row,Math.round(Number(row.dataset.zoom)*(e.deltaY<0?1.2:1/1.2)),pane,[e.clientX,e.clientY]);return}
+  if(e.ctrlKey){if(!inside||!e.deltaY)return;e.preventDefault();if(busy||pane.querySelector('.original'))return;setActive(row,row.dataset.name);const unit=e.deltaMode===1?16:e.deltaMode===2?pane.clientHeight:1,delta=Math.max(-80,Math.min(80,e.deltaY*unit));applyZoom(row,Number(row.dataset.zoom)*Math.exp(-delta*.001),pane,[e.clientX,e.clientY]);return}
   const unit=e.deltaMode===1?16:e.deltaMode===2?(inside?pane.clientHeight:window.innerHeight):1;
   const dx=(e.deltaX||0)*unit,dy=(e.deltaY||0)*unit;
   e.preventDefault();
