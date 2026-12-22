@@ -60,7 +60,7 @@ function handleWheel(e){
   const im=cache.get(row.dataset.name),canvas=pane.querySelector('canvas');
   const rect=canvas?.getBoundingClientRect();
   const inside=im&&rect&&G.contains([(e.clientX-rect.left)/rect.width,(e.clientY-rect.top)/rect.height,0,0],im.w,im.h,pane.querySelector('.original')?0:item(row.dataset.name).rotation);
-  if(e.ctrlKey){if(!inside||!e.deltaY)return;e.preventDefault();if(busy||pane.querySelector('.original'))return;setActive(row,row.dataset.name);const unit=e.deltaMode===1?16:e.deltaMode===2?pane.clientHeight:1,delta=Math.max(-80,Math.min(80,e.deltaY*unit));applyZoom(row,Number(row.dataset.zoom)*Math.exp(-delta*.001),pane,[e.clientX,e.clientY]);return}
+  if(e.ctrlKey){if(!inside||!e.deltaY)return;e.preventDefault();if(busy||pane.querySelector('.original'))return;setActive(row,row.dataset.name);const unit=e.deltaMode===1?16:e.deltaMode===2?pane.clientHeight:1,delta=Math.max(-80,Math.min(80,e.deltaY*unit));applyZoom(row,Number(row.dataset.zoom)*Math.exp(-delta*.006),pane,[e.clientX,e.clientY]);return}
   const unit=e.deltaMode===1?16:e.deltaMode===2?(inside?pane.clientHeight:window.innerHeight):1;
   const dx=(e.deltaX||0)*unit,dy=(e.deltaY||0)*unit;
   e.preventDefault();
